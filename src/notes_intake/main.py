@@ -284,7 +284,13 @@ def native(action, policy):
         timeout=120,
         check=True,
     )
-    return json.loads(result.stdout)
+    value = json.loads(result.stdout)
+    if action == "delete" and value.get("state") == "deleted":
+        identity = {"inbox_id": policy["inbox_id"], "note_id": policy["note_id"]}
+        confirmation = native("presence", identity)
+        if confirmation != {"note_id": policy["note_id"], "present": False}:
+            raise ValueError("Deletion lacks independent absence confirmation")
+    return value
 
 
 def valid_url(url):
@@ -456,7 +462,7 @@ def cli():
     )
     cleanup_config.add_argument("--enable", action="store_true")
     reconcile = commands.add_parser(
-        "cleanup-reconcile", help="Record a manually verified uncertain outcome"
+        "cleanup-reconcile", help="Record an explicitly verified cleanup outcome"
     )
     reconcile.add_argument("capture_id")
     reconcile.add_argument("--outcome", choices=("retained", "deleted"), required=True)
@@ -529,10 +535,20 @@ def cli():
                 record = journal.db.execute(
                     "SELECT state,proof FROM cleanup WHERE capture_id=?", (args.capture_id,)
                 ).fetchone()
-                if not record or record[0] not in ("deleting", "uncertain"):
+                if not record or record[0] not in ("deleting", "uncertain", "deleted"):
                     raise ValueError("Only an uncertain outcome can be reconciled")
+                if record[0] == "deleted":
+                    source = journal.db.execute(
+                        "SELECT note_id FROM revisions WHERE capture_id=?", (args.capture_id,)
+                    ).fetchone()
+                    if args.outcome != "retained" or not source:
+                        raise ValueError("A deleted outcome requires a currently present source")
+                    identity = {"inbox_id": config["inbox_id"], "note_id": source[0]}
+                    if native("presence", identity) != {"note_id": source[0], "present": True}:
+                        raise ValueError("Source is not confirmed present in the selected inbox")
                 proof = json.loads(record[1])
                 proof["reconciliation"] = {
+                    "previous_state": record[0],
                     "actor": args.actor,
                     "reason": args.reason,
                     "outcome": args.outcome,
@@ -543,7 +559,7 @@ def cli():
                         "UPDATE cleanup SET state=?,proof=? WHERE capture_id=?",
                         (args.outcome, encode(proof), args.capture_id),
                     )
-            print("Uncertain outcome reconciled; source was not modified")
+            print("Cleanup outcome reconciled; source was not modified")
         elif args.command == "folders":
             print(encode(native("folders", {})))
         elif args.command == "status":

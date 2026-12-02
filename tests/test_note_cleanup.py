@@ -239,12 +239,18 @@ def test_native_delete_checks_exact_snapshot_exclusions_and_propagates_uncertain
       body:()=> '<div>Original</div>', modificationDate:()=>old, creationDate:()=>old,
       passwordProtected:()=>false, shared:()=>false, attachments:{id:()=>[]}};
     const notes=()=>present?[n]:[]; notes.id=()=>present?['note-1']:[];
+    const stable={...n};
+    const allNotes={byId:id=>{if(id!=='note-1')throw Error('wrong ID');return stable}};
     const folder={id:()=> 'inbox-1',shared:()=>false,notes};
-    const context={Date,Application:()=>({folders:()=>[folder],delete:()=>{
+    const context={Date,Application:()=>({folders:()=>[folder],notes:allNotes,delete:target=>{
+      if(target!==stable) throw Error('Deletion must target the global note by ID');
       deletes++; if(!noOp) present=false; if(uncertain) throw Error('reply lost');
     }})};
     vm.createContext(context); vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),context);
     const policy={inbox_id:'inbox-1',exclude_ids:[],quiet_seconds:900,note_id:'note-1'};
+    const membership=JSON.parse(context.run(['presence',JSON.stringify({inbox_id:'inbox-1',note_id:'note-1'})]));
+    if(reads || membership.present!==true || membership.note_id!=='note-1')
+      throw Error('membership check read content or lost identity');
     policy.expected=JSON.parse(context.run(['read',JSON.stringify(policy)])).notes[0];
     text='Changed';
     const changed=JSON.parse(context.run(['delete',JSON.stringify(policy)]));
@@ -267,6 +273,77 @@ def test_native_delete_checks_exact_snapshot_exclusions_and_propagates_uncertain
     result = subprocess.run([runtime, "-e", harness, str(script)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "guarded"
+
+
+@pytest.mark.parametrize("present", [False, True])
+def test_native_deletion_requires_independent_id_only_confirmation(monkeypatch, present):
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append((command[-2], json.loads(command[-1])))
+        value = (
+            {"state": "deleted", "note_id": "note-1"}
+            if len(calls) == 1
+            else {"note_id": "note-1", "present": present}
+        )
+        return subprocess.CompletedProcess(command, 0, json.dumps(value))
+
+    monkeypatch.setattr(main.subprocess, "run", run)
+    request = {"inbox_id": "inbox-1", "note_id": "note-1", "expected": note()}
+    if present:
+        with pytest.raises(ValueError, match="independent"):
+            main.native("delete", request)
+    else:
+        assert main.native("delete", request)["state"] == "deleted"
+    assert calls[1] == ("presence", {"inbox_id": "inbox-1", "note_id": "note-1"})
+
+
+@pytest.mark.parametrize("present", [False, True])
+def test_deleted_journal_can_only_be_reconciled_retained_with_current_presence(
+    tmp_path, monkeypatch, present
+):
+    main.save_config(tmp_path / "config.json", policy())
+    with main.Journal(tmp_path) as journal:
+        row = accepted(journal)
+        journal.db.execute(
+            "INSERT INTO cleanup VALUES(?,?,?)",
+            (row["capture_id"], "deleted", json.dumps(proof(row))),
+        )
+        journal.db.commit()
+    calls = []
+
+    def native(action, config):
+        calls.append((action, config))
+        return {"note_id": row["note_id"], "present": present}
+
+    monkeypatch.setattr(main, "native", native)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "notes-intake",
+            "--state-dir",
+            str(tmp_path),
+            "cleanup-reconcile",
+            row["capture_id"],
+            "--outcome",
+            "retained",
+            "--actor",
+            "operator",
+            "--reason",
+            "Independent ID check contradicts deletion receipt",
+        ],
+    )
+    if present:
+        assert main.cli() == 0
+    else:
+        with pytest.raises(ValueError, match="present"):
+            main.cli()
+    assert calls == [("presence", {"inbox_id": policy()["inbox_id"], "note_id": row["note_id"]})]
+    with main.Journal(tmp_path) as journal:
+        assert journal.db.execute("SELECT state FROM cleanup").fetchone()[0] == (
+            "retained" if present else "deleted"
+        )
 
 
 def test_installed_finalize_cli_uses_separate_operator_credential(tmp_path, monkeypatch):

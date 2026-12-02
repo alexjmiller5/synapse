@@ -29,7 +29,8 @@ cleanup stage. Reconfiguring intake pauses cleanup. A deleting intent is committ
 before native mutation; lost/unknown outcomes stay uncertain without automatic
 replay. `cleanup-reconcile` records an explicitly checked outcome through the
 installed interface. Snapshots and receipts are retained after source deletion.
-Native deletion compares a fresh full snapshot and verifies inbox absence; it is
+Native deletion targets the global note by stable ID after comparing a fresh full
+snapshot, then verifies inbox absence in a separate ID-only native process; it is
 not an atomic conditional-delete API. Synthetic adapter tests do not replace
 admitted native verification and a concrete current-candidate review.
 

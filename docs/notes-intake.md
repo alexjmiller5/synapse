@@ -165,5 +165,11 @@ After actually checking an uncertain source outcome, use
 `cleanup-reconcile <capture-uuid> --outcome retained --actor '<operator-id>'
 --reason '<what was verified>'` to permit a future fully guarded attempt, or
 `--outcome deleted` to record a verified deletion. This command changes only
-the local outcome record, never Notes. It accepts only deleting/uncertain entries;
-do not use it to guess that a timed-out deletion did or did not happen.
+the local outcome record, never Notes. It accepts deleting/uncertain entries.
+A contradicted deleted record may be explicitly reconciled to retained only
+when a fresh ID-only check confirms the source in its configured inbox.
+Do not use reconciliation to guess that a timed-out deletion did or did not happen.
+
+Native cleanup deletes the global note by its stable ID, rather than removing a
+folder-scoped scripting relationship. Before recording success, a separate native
+process confirms inbox absence using IDs only. A failed confirmation stays uncertain.
