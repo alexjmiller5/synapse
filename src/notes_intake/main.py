@@ -322,11 +322,16 @@ def upload(url, token, payload):
         return json.load(response)
 
 
+class CredentialUnavailable(RuntimeError):
+    """Safe credential diagnostics without command output or credential values."""
+
+
 def token(account="capture"):
     prefix = "NOTES_FILING" if account == "filing-operator" else "NOTES_INTAKE"
     if value := os.environ.get(prefix + "_TOKEN"):
         return value
-    if command := os.environ.get(prefix + "_TOKEN_COMMAND"):
+    command = os.environ.get(prefix + "_TOKEN_COMMAND")
+    if command:
         argv = json.loads(command)
     else:
         argv = [
@@ -338,11 +343,26 @@ def token(account="capture"):
             account,
             "-w",
         ]
-    value = subprocess.run(
-        argv, capture_output=True, text=True, timeout=20, check=True
-    ).stdout.strip()
+    purpose = "Filing" if account == "filing-operator" else "Capture"
+    source = "configured credential command" if command else "macOS Keychain in this caller context"
+    guidance = f"Enroll separately for this caller or configure {prefix}_TOKEN_COMMAND."
+    try:
+        value = subprocess.run(
+            argv, capture_output=True, text=True, timeout=20, check=True
+        ).stdout.strip()
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as error:
+        detail = (
+            f"exit {error.returncode}"
+            if isinstance(error, subprocess.CalledProcessError)
+            else "timed out"
+            if isinstance(error, subprocess.TimeoutExpired)
+            else "could not start"
+        )
+        raise CredentialUnavailable(
+            f"{purpose} credential unavailable from {source} ({detail}). {guidance}"
+        ) from None
     if not value:
-        raise ValueError("No enrolled capture credential")
+        raise CredentialUnavailable(f"{purpose} credential was empty. {guidance}")
     return value
 
 
@@ -649,6 +669,9 @@ def cli():
 if __name__ == "__main__":
     try:
         sys.exit(cli())
+    except CredentialUnavailable as error:
+        print(f"Intake failed: {error} Originals retained.", file=sys.stderr)
+        sys.exit(1)
     except Exception as error:
         print(f"Intake failed: {type(error).__name__}; originals retained", file=sys.stderr)
         sys.exit(1)

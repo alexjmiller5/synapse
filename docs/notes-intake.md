@@ -83,6 +83,15 @@ when verifying rollout. Failures preserve the request for a later scheduled
 retry. A lost response uses the same UUID, so the server journal deduplicates it.
 ## Verified filing and optional source cleanup
 
+A headless filing caller needs its own separately enrolled filing-only credential.
+Desktop enrollment does not imply that an SSH or background caller can unlock the
+login Keychain. Supply that caller's credential through `NOTES_FILING_TOKEN_COMMAND`
+(a JSON argument array whose stdout is the credential), or its own supported
+secure storage. Do not copy a desktop session or substitute a capture token.
+Credential-read failures stop before finalization, identify the credential source
+and exit status, and give recovery guidance without printing command output.
+Record the pending capture and actual filed references; do not loop on failures.
+
 HTTP acceptance and agent startup do not prove a note was filed. A separate,
 trusted filing operator must verify the extraction and saved task/data references,
 then attest that exact capture. Human or future tasks may remain To Do: the

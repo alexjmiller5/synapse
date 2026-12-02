@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import subprocess
 import shutil
@@ -12,6 +13,70 @@ import pytest
 
 
 NOW = datetime(2026, 1, 2, 12, tzinfo=timezone.utc)
+
+
+def test_finalize_reports_safe_actionable_headless_credential_failure(tmp_path):
+    from notes_intake import main
+
+    main.save_config(tmp_path / "config.json", {"operator_url": "https://example.invalid"})
+    env = dict(os.environ)
+    env.pop("NOTES_FILING_TOKEN", None)
+    env["NOTES_INTAKE_TOKEN"] = "capture-credential-must-not-be-used"
+    env["NOTES_FILING_TOKEN_COMMAND"] = json.dumps(
+        [
+            sys.executable,
+            "-c",
+            "import sys; print('fixture-secret-must-not-log',file=sys.stderr); sys.exit(36)",
+        ]
+    )
+    env["PYTHONPATH"] = str(Path(__file__).parents[1] / "src")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "notes_intake.main",
+            "--state-dir",
+            str(tmp_path),
+            "finalize",
+            "45601840-1df2-47e5-9eb3-9175ed2932e3",
+            "--actor",
+            "fixture",
+            "--item",
+            "tasks/fixture-task",
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=15,
+    )
+    assert result.returncode == 1
+    assert "filing credential" in result.stderr.lower()
+    assert "NOTES_FILING_TOKEN_COMMAND" in result.stderr
+    assert "36" in result.stderr
+    assert "fixture-secret-must-not-log" not in result.stderr + result.stdout
+    assert "capture-credential-must-not-be-used" not in result.stderr + result.stdout
+    assert "CalledProcessError" not in result.stderr
+    assert not (tmp_path / "journal.sqlite").exists()
+
+
+def test_keychain_failure_names_actual_caller_context_without_raw_error(monkeypatch):
+    from notes_intake import main
+
+    monkeypatch.delenv("NOTES_FILING_TOKEN", raising=False)
+    monkeypatch.delenv("NOTES_FILING_TOKEN_COMMAND", raising=False)
+    seen = []
+
+    def unavailable(command, **kwargs):
+        seen.append(command)
+        raise subprocess.CalledProcessError(36, command, stderr="fixture-secret-must-not-log")
+
+    monkeypatch.setattr(main.subprocess, "run", unavailable)
+    with pytest.raises(RuntimeError, match="Keychain") as caught:
+        main.token("filing-operator")
+    assert "caller" in str(caught.value)
+    assert "NOTES_FILING_TOKEN_COMMAND" in str(caught.value)
+    assert "fixture-secret-must-not-log" not in str(caught.value)
+    assert len(seen) == 1 and "filing-operator" in seen[0]
 
 
 def note(**changes):
