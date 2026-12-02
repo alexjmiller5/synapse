@@ -203,6 +203,10 @@ its entries expire after 7 idle days) and edited with `just workspace ...`.
     `synapse_executions.code_execution`, `synapse_executions.created_item`
     through exact `tables:read:<table>:<column>` grants. These prove durable
     source content and live references; they authorize no source cleanup.
+    Saved-target verification has exact `id`, `updated_at`, `hub_at` and
+    `deleted_at` reads on `notes`, `ideas`, `gifts`, `people`, `live_events`,
+    `things_to_do` and `recipes`. These metadata reads do not expose target
+    bodies or other content, and do not permit additional writes.
     Existing enrolled credentials retain their original profile revision.
   - `tables:write:<t>` for the twelve tables it creates or edits rows in
     (every table above but `projects`, plus `tasks`, `synapse_executions`,
