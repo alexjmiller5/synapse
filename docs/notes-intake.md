@@ -107,6 +107,12 @@ unknown: reconcile the exact immutable service receipt and call completion befor
 retrying. A timeout alone never proves that the source was retained or that
 filing failed.
 
+Saved-target existence verification uses a bounded identity query for only `id`
+and `deleted_at`, with an explicit null deletion status required. It does not
+need target revision timestamps or content. Original task/execution verification
+still checks the complete captured source using its existing grants. Missing or
+malformed target status never qualifies a source for cleanup.
+
 HTTP acceptance and agent startup do not prove a note was filed. A separate,
 trusted filing operator must verify the extraction and saved task/data references,
 then attest that exact capture. Human or future tasks may remain To Do: the

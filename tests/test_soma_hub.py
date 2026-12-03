@@ -77,6 +77,38 @@ def test_identity_read_is_bounded_and_preserves_tombstones():
     assert "deleted_at" in body["columns"]
 
 
+def test_reference_existence_needs_only_id_and_tombstone():
+    from core.soma_hub import read_row
+
+    row = {"id": "item", "deleted_at": None}
+    client = _client({"rows": [row], "next_cursor": None})
+    assert (
+        read_row("items", "item", [], include_revision=False, settings=_settings(), client=client)
+        == row
+    )
+    body = client.post.call_args.kwargs["json"]
+    assert body == {
+        "table": "items",
+        "columns": ["deleted_at", "id"],
+        "where": {"id": "item"},
+        "limit": 2,
+    }
+
+
+def test_reference_without_tombstone_status_is_not_verified_live():
+    from core.soma_hub import read_row
+
+    with pytest.raises(ValueError):
+        read_row(
+            "items",
+            "item",
+            [],
+            include_revision=False,
+            settings=_settings(),
+            client=_client({"rows": [{"id": "item"}]}),
+        )
+
+
 @pytest.mark.parametrize(
     "payload",
     [

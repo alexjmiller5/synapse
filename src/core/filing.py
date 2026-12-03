@@ -154,8 +154,8 @@ def finalize(store, request):
     ):
         raise FilingRejected("Durable source verification failed")
     for item in items:
-        target = soma_hub.read_row(item["table"], item["id"], [])
-        if not target or target.get("deleted_at"):
+        target = soma_hub.read_row(item["table"], item["id"], [], include_revision=False)
+        if not target or target["deleted_at"] is not None:
             raise FilingRejected("Filed target is not live")
     bind_client(store, client_id, payload)
     store[key] = result

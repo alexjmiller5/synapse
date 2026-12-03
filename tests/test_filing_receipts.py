@@ -131,8 +131,25 @@ def test_filing_receipt_requires_verified_remote_source_and_targets(captured, me
     assert filing.finalize(store, request) == result
 
 
+def test_filing_target_checks_do_not_request_unused_revision_permissions(captured, monkeypatch):
+    store, _, _, request = captured
+    calls = []
+    original = filing.soma_hub._post
+
+    def trace(path, body, **kwargs):
+        calls.append(body)
+        return original(path, body, **kwargs)
+
+    monkeypatch.setattr(filing.soma_hub, "_post", trace)
+    assert filing.finalize(store, request)["state"] == "filed"
+    assert calls[-1]["columns"] == ["deleted_at", "id"]
+    assert "notes" in calls[0]["columns"]
+    assert "raw_input" in calls[1]["columns"]
+
+
 @pytest.mark.parametrize(
-    "damage", ["task_source", "execution_source", "execution_failed", "target_deleted"]
+    "damage",
+    ["task_source", "execution_source", "execution_failed", "target_deleted", "empty_tombstone"],
 )
 def test_incomplete_or_changed_source_never_produces_filed_receipt(captured, media_hub, damage):
     store, client, _, request = captured
@@ -145,7 +162,7 @@ def test_incomplete_or_changed_source_never_produces_filed_receipt(captured, med
     elif damage == "execution_failed":
         execution["code_execution"] = "Error(s)"
     else:
-        task["deleted_at"] = "2026-01-01T00:00:00.000Z"
+        task["deleted_at"] = "" if damage == "empty_tombstone" else "2026-01-01T00:00:00.000Z"
     with pytest.raises(ValueError):
         filing.finalize(store, request)
     assert filing.receipt(store, client, CAPTURE)["state"] == "captured"

@@ -220,13 +220,16 @@ def patch_row(table, row_id, values, expected_revision, *, settings=None, client
     return out
 
 
-def read_row(table, identity, columns, *, settings=None, client=None):
+def read_row(table, identity, columns, *, include_revision=True, settings=None, client=None):
     """A bounded identity read, including tombstones for explicit save decisions."""
+    metadata = {"id", "deleted_at"}
+    if include_revision:
+        metadata |= {"updated_at", "hub_at"}
     result = _post(
         "/v1/rows/pull",
         {
             "table": table,
-            "columns": sorted(set(columns) | {"id", "updated_at", "hub_at", "deleted_at"}),
+            "columns": sorted(set(columns) | metadata),
             "where": {"id": identity},
             "limit": 2,
         },
@@ -238,7 +241,12 @@ def read_row(table, identity, columns, *, settings=None, client=None):
         raise ValueError("invalid identity read receipt")
     if not rows:
         return None
-    if rows[0].get("id") != identity or not isinstance(rows[0].get("updated_at"), str):
+    if (
+        rows[0].get("id") != identity
+        or "deleted_at" not in rows[0]
+        or include_revision
+        and not isinstance(rows[0].get("updated_at"), str)
+    ):
         raise ValueError("invalid identity read receipt")
     return rows[0]
 
