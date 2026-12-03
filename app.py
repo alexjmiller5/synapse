@@ -208,3 +208,17 @@ def enroll():
     from core.enroll_page import ENROLL_PAGE
 
     return HTMLResponse(ENROLL_PAGE, headers={"Cache-Control": "no-store"})
+
+
+@app.function(image=image)
+@modal.fastapi_endpoint(method="POST", requires_proxy_auth=True)
+def export_history(payload: dict):
+    """Read-only operator migration API. Device credentials never qualify."""
+    from fastapi.responses import JSONResponse
+
+    from core.history_export import export_page
+
+    try:
+        return export_page(_state(), payload)
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=422)

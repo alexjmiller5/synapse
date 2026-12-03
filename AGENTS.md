@@ -481,3 +481,11 @@ uncertain. Strict movie/TV capture requires a unique exact title match and keeps
 an explicit year. Inferred and explicit edits use the same presence semantics
 and type checks. Article capture first checks exact existing identity, including
 tombstones and fragment IDs; a new fragment identity requires review.
+
+## Operator history export
+
+`export_history` is a read-only Modal-proxy-authenticated POST endpoint. Its
+bounded `after`/`limit` pagination exports capture journals, workflow plans,
+capture ownership, immutable filing receipts and media jobs, never workspace
+secrets, device records or token hashes. It performs no replay or writes.
+`docs/history-export.md` defines pagination and migration verification limits.
