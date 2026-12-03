@@ -7,10 +7,92 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import requests
 
 from core import capture_clients, filing, pipeline, workspace
 
 CAPTURE = "45601840-1df2-47e5-9eb3-9175ed2932e3"
+
+
+@pytest.mark.parametrize("failure", ["forbidden", "changed_source"])
+def test_terminal_filing_failures_return_without_modal_retries(
+    captured, media_hub, monkeypatch, failure
+):
+    store, client, _, request = captured
+    operator = capture_clients.issue_filing_operator(store, "Operator", client["workspace"])
+    spec = importlib.util.spec_from_file_location(
+        "terminal_filing_app", Path(__file__).parents[1] / "app.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    selected = workspace.current()
+    monkeypatch.setattr(workspace, "load", lambda *_: selected)
+    monkeypatch.setattr(module, "_state", lambda: store)
+    worker = module.process.get_raw_f()
+    reads = 0
+    original_read = filing.soma_hub.read_row
+
+    def read(table, identity, columns, **kwargs):
+        nonlocal reads
+        if not columns and failure == "forbidden":
+            reads += 1
+            response = requests.Response()
+            response.status_code = 403
+            raise requests.HTTPError("fixture-secret-not-for-response", response=response)
+        return original_read(table, identity, columns, **kwargs)
+
+    monkeypatch.setattr(filing.soma_hub, "read_row", read)
+    if failure == "changed_source":
+        next(iter(media_hub.rows["tasks"].values()))["notes"] = "Changed source"
+    attempts = 0
+
+    def modal_remote(payload):
+        nonlocal attempts
+        # The deployed worker retries raised exceptions three times.
+        for retry in range(4):
+            attempts += 1
+            try:
+                return worker(payload)
+            except Exception:
+                if retry == 3:
+                    raise
+
+    monkeypatch.setattr(module, "process", SimpleNamespace(remote=modal_remote))
+    result = module.capture.get_raw_f()(
+        {"action": "finalize", "request": request}, "Bearer " + operator["token"]
+    )
+    assert result.status_code == (403 if failure == "forbidden" else 422)
+    assert attempts == 1
+    assert reads == (1 if failure == "forbidden" else 0)
+    assert b"fixture-secret-not-for-response" not in result.body
+    assert filing.receipt(store, client, CAPTURE)["state"] == "captured"
+
+
+@pytest.mark.parametrize("status", [429, 500, None])
+def test_transient_or_unknown_filing_http_errors_are_not_terminal(captured, monkeypatch, status):
+    store, client, _, request = captured
+    response = requests.Response() if status is not None else None
+    if response is not None:
+        response.status_code = status
+
+    def unavailable(*args, **kwargs):
+        raise requests.HTTPError("unavailable", response=response)
+
+    monkeypatch.setattr(filing.soma_hub, "read_row", unavailable)
+    with pytest.raises(requests.HTTPError):
+        filing.finalize_operation(store, request)
+    assert filing.receipt(store, client, CAPTURE)["state"] == "captured"
+
+
+def test_unknown_verification_error_is_not_a_known_rejection(captured, monkeypatch):
+    store, _, _, request = captured
+
+    def malformed(*args, **kwargs):
+        raise ValueError("Malformed upstream response")
+
+    monkeypatch.setattr(filing.soma_hub, "read_row", malformed)
+    with pytest.raises(ValueError, match="Malformed upstream"):
+        filing.finalize_operation(store, request)
 
 
 @pytest.fixture

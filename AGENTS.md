@@ -44,6 +44,10 @@ recording the operator's semantic-completion attestation. Old captures without
 device binding require explicit verified source-client identity. Missing narrow
 read grants, tombstones, changed source or archived-only inline text fail closed.
 HTTP acceptance, agent startup and task status never imply filing completion.
+Known filing verification denials return terminal HTTP errors from the serialized
+worker instead of consuming its automatic retry budget. Transient or unknown
+failures still raise; a client timeout requires receipt reconciliation before
+another attempt. Finalization writes stay inside the single serialized worker.
 
 The installed `finalize` and `operator-enroll` commands use separate app-scoped
 operator credentials (`NOTES_FILING_TOKEN` / `NOTES_FILING_TOKEN_COMMAND`, or the

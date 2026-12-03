@@ -6,8 +6,14 @@ import json
 import re
 from uuid import NAMESPACE_URL, uuid5
 
+from requests import HTTPError
+
 from core import capture_clients, soma_hub, workspace
 from core.workflow import accepted_capture
+
+
+class FilingRejected(ValueError):
+    """A known verification failure that requires caller action, not a retry."""
 
 
 def _identity(workspace_id, capture_id):
@@ -24,7 +30,7 @@ def _client(store, client_id, workspace_id):
         or client.get("purpose")
         or client.get("workspace", workspace.DEFAULT_ID) != workspace_id
     ):
-        raise ValueError("Invalid capture client")
+        raise FilingRejected("Invalid capture client")
     return client
 
 
@@ -38,7 +44,7 @@ def bind_client(store, client_id, payload):
     }
     previous = store.get(key)
     if previous is not None and previous != value:
-        raise ValueError("Capture ownership or payload differs")
+        raise FilingRejected("Capture ownership or payload differs")
     if previous is None:
         store[key] = value
 
@@ -79,18 +85,21 @@ def finalize(store, request):
         or not {"capture_id", "actor", "items"}.issubset(request)
         or set(request) - {"capture_id", "client_id", "actor", "items"}
     ):
-        raise ValueError("Invalid filing request")
+        raise FilingRejected("Invalid filing request")
     wid = workspace.current().id
     capture_id = request["capture_id"]
-    identity = _identity(wid, capture_id)
+    try:
+        identity = _identity(wid, capture_id)
+    except ValueError:
+        raise FilingRejected("Invalid capture identity") from None
     owner = store.get("capture-owner:" + identity)
     client_id = request.get("client_id") or (owner or {}).get("client_id")
     _client(store, client_id, wid)
     if not isinstance(request["actor"], str) or not request["actor"].strip():
-        raise ValueError("A filing operator identity is required")
+        raise FilingRejected("A filing operator identity is required")
     items = request["items"]
     if not isinstance(items, list) or not 1 <= len(items) <= 100:
-        raise ValueError("Filed references are required")
+        raise FilingRejected("Filed references are required")
     for item in items:
         if (
             not isinstance(item, dict)
@@ -100,13 +109,13 @@ def finalize(store, request):
             or not isinstance(item["id"], str)
             or not item["id"].strip()
         ):
-            raise ValueError("Invalid filed reference")
+            raise FilingRejected("Invalid filed reference")
     journal = store.get("capture:" + identity)
     if not journal or not journal["completed"] or "direct_task" not in journal["checkpoints"]:
-        raise ValueError("No completed direct capture")
+        raise FilingRejected("No completed direct capture")
     payload = journal["input"]
     if owner and owner["client_id"] != client_id:
-        raise ValueError("Capture belongs to another device")
+        raise FilingRejected("Capture belongs to another device")
     key = "filing-result:" + identity
     result = {
         "capture_id": capture_id,
@@ -118,7 +127,7 @@ def finalize(store, request):
     previous = store.get(key)
     if previous is not None:
         if previous != result:
-            raise ValueError("Filing receipt is immutable")
+            raise FilingRejected("Filing receipt is immutable")
         return deepcopy(previous)
     bindings = journal["checkpoints"]["bindings"]
     task_binding, log_binding = bindings["tasks"], bindings["executions"]
@@ -143,11 +152,32 @@ def finalize(store, request):
         or log.get(log_binding["columns"]["Code Execution"]) != "Success"
         or log.get(log_binding["columns"]["Created Item"]) != f"{task_binding['table']}/{task_id}"
     ):
-        raise ValueError("Durable source verification failed")
+        raise FilingRejected("Durable source verification failed")
     for item in items:
         target = soma_hub.read_row(item["table"], item["id"], [])
         if not target or target.get("deleted_at"):
-            raise ValueError("Filed target is not live")
+            raise FilingRejected("Filed target is not live")
     bind_client(store, client_id, payload)
     store[key] = result
     return deepcopy(result)
+
+
+def finalize_operation(store, request):
+    """Return terminal failures so the serialized worker does not retry them.
+
+    Successful receipts retain their wire shape. Transport, unknown and transient
+    failures still raise: their outcome must not be declared rejected or filed.
+    """
+    try:
+        return finalize(store, request)
+    except FilingRejected:
+        return {"state": "rejected", "status_code": 422, "error": "filing_verification_failed"}
+    except HTTPError as error:
+        status = getattr(error.response, "status_code", None)
+        if status not in (400, 401, 403, 404, 409, 410, 422):
+            raise
+        return {
+            "state": "rejected",
+            "status_code": status,
+            "error": "filing_verification_denied",
+        }

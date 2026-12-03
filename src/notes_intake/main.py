@@ -326,6 +326,10 @@ class CredentialUnavailable(RuntimeError):
     """Safe credential diagnostics without command output or credential values."""
 
 
+class FinalizationUncertain(RuntimeError):
+    """The service may continue after the client stops waiting."""
+
+
 def token(account="capture"):
     prefix = "NOTES_FILING" if account == "filing-operator" else "NOTES_INTAKE"
     if value := os.environ.get(prefix + "_TOKEN"):
@@ -536,11 +540,17 @@ def cli():
             request = {"capture_id": args.capture_id, "actor": args.actor, "items": items}
             if args.source_client:
                 request["client_id"] = args.source_client
-            receipt = upload(
-                args.url or config["operator_url"],
-                token("filing-operator"),
-                {"action": "finalize", "request": request},
-            )
+            try:
+                receipt = upload(
+                    args.url or config["operator_url"],
+                    token("filing-operator"),
+                    {"action": "finalize", "request": request},
+                )
+            except TimeoutError:
+                raise FinalizationUncertain(
+                    f"Filing outcome unknown for capture {args.capture_id}; "
+                    "reconcile server receipt before retry."
+                ) from None
             if receipt.get("state") != "filed" or receipt.get("capture_id") != args.capture_id:
                 raise ValueError("Service did not confirm exact filing identity")
             print(encode(receipt))
@@ -669,6 +679,9 @@ def cli():
 if __name__ == "__main__":
     try:
         sys.exit(cli())
+    except FinalizationUncertain as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(1)
     except CredentialUnavailable as error:
         print(f"Intake failed: {error} Originals retained.", file=sys.stderr)
         sys.exit(1)

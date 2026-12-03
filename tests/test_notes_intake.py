@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 import json
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import shutil
@@ -77,6 +78,45 @@ def test_keychain_failure_names_actual_caller_context_without_raw_error(monkeypa
     assert "NOTES_FILING_TOKEN_COMMAND" in str(caught.value)
     assert "fixture-secret-must-not-log" not in str(caught.value)
     assert len(seen) == 1 and "filing-operator" in seen[0]
+
+
+def test_finalize_timeout_reports_unknown_outcome_without_claiming_source_retained(
+    tmp_path, monkeypatch, capsys
+):
+    import urllib.request
+
+    from notes_intake import main
+
+    main.save_config(tmp_path / "config.json", {"operator_url": "https://example.invalid"})
+    monkeypatch.setenv("NOTES_FILING_TOKEN", "fixture-filing-credential")
+
+    class TimedOut:
+        def open(self, *args, **kwargs):
+            raise TimeoutError
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *_: TimedOut())
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "notes-intake",
+            "--state-dir",
+            str(tmp_path),
+            "finalize",
+            "45601840-1df2-47e5-9eb3-9175ed2932e3",
+            "--actor",
+            "fixture",
+            "--item",
+            "tasks/fixture-task",
+        ],
+    )
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_path(main.__file__, run_name="__main__")
+    assert exited.value.code == 1
+    error = capsys.readouterr().err.lower()
+    assert "unknown" in error and "reconcile" in error and "before" in error
+    assert "originals retained" not in error
+    assert "fixture-filing-credential" not in error
 
 
 def note(**changes):

@@ -63,7 +63,7 @@ def process(payload: dict):
         from core import filing
 
         if "filing_operation" in payload:
-            return filing.finalize(store, payload["filing_operation"])
+            return filing.finalize_operation(store, payload["filing_operation"])
         media = payload.get("media_operation")
         if media:
             from core import media_capture
@@ -126,9 +126,12 @@ def capture(payload: dict, authorization: Annotated[str | None, Header()] = None
             return JSONResponse({"error": "forbidden"}, status_code=403)
         if set(payload) != {"action", "request"}:
             return JSONResponse({"error": "invalid filing request"}, status_code=422)
-        return process.remote(
+        result = process.remote(
             {"workspace": client["workspace"], "filing_operation": payload["request"]}
         )
+        if result.get("state") == "rejected":
+            return JSONResponse(result, status_code=result["status_code"])
+        return result
     if client.get("purpose"):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
     if isinstance(payload, dict) and payload.get("action") == "receipt":

@@ -100,6 +100,13 @@ Credential-read failures stop before finalization, identify the credential sourc
 and exit status, and give recovery guidance without printing command output.
 Record the pending capture and actual filed references; do not loop on failures.
 
+Known verification rejections, including upstream permission denials, return
+terminal errors without automatic worker retries. Transient or unknown failures
+may continue server-side. If a finalization client times out, its outcome is
+unknown: reconcile the exact immutable service receipt and call completion before
+retrying. A timeout alone never proves that the source was retained or that
+filing failed.
+
 HTTP acceptance and agent startup do not prove a note was filed. A separate,
 trusted filing operator must verify the extraction and saved task/data references,
 then attest that exact capture. Human or future tasks may remain To Do: the
