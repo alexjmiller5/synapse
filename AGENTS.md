@@ -184,6 +184,7 @@ its entries expire after 7 idle days) and edited with `just workspace ...`.
   endpoint takes it from the token, never the body. The operator webhook takes
   an optional `workspace` field (default `default`). Capture journals are
   per workspace.
+- TMDB issues one account-level v3 API key. Sharing that key between Synapse and Thalamus for TMDB lookups is an approved exception.
 - App credentials (Gemini, TMDB, Spotify, YouTube) stay in `.env.tpl`; a
   workspace's Soma hub URL and token are workspace secrets
   (`just workspace set-secrets <id>`, KEY=VALUE on stdin). Rotating one =
