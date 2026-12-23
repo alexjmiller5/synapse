@@ -5,7 +5,7 @@
 Synapse accepts natural-language text and creates one Soma task per submission,
 preserving the full original and requesting agent dispatch. The agent interprets
 project/date hints, reconciles existing data and does the work. No `$ agent`
-marker is required. Every capture also writes an execution log row. The service
+marker is required. A workspace can also log every capture as an execution row. The service
 is written in **Python** and deployed on **Modal**.
 
 A capture containing only a general web URL also creates an agent task.
@@ -42,7 +42,7 @@ flowchart LR
     O["just recept / agents"] -->|"Modal-Key / Modal-Secret"| W["webhook"]
     C -->|"process.spawn()"| P["process worker<br/>(core.pipeline.run)"]
     W -->|"process.spawn()"| P
-    P -->|"verbatim task + execution log"| H["Soma hub tables"]
+    P -->|"verbatim task (+ optional execution log)"| H["Soma hub tables"]
     H -->|"dispatch Requested"| D["Agent Dispatch"]
     D --> A["Agent session"]
     P -->|"recognition mode only"| G["Parse / classify / extract"]
@@ -133,7 +133,7 @@ explicit project/date hints without losing the original wording.
 Set `workflow.capture_mode: recognition` in a workspace overlay to use the
 recognition syntax below. The default is `dispatch`; other values fail.
 Dispatch requires task mappings for Name, Notes, Status, Priority, Due Date,
-Tags, Lane and Dispatch, plus the ordinary execution binding. The route and
+Tags, Lane and Dispatch. The route and
 write plan are frozen per capture identity, including across configuration
 changes and retries. Existing recognition journals keep their original route.
 
@@ -182,7 +182,7 @@ syncing a replacement key; listing models does not verify billing credits.
 ## Workflow capture and retained execution content
 
 A workspace binds its Soma tasks, executions and projects tables through its
-`workflow` mappings; tasks and executions are required. Every capture carries
+`workflow` mappings; tasks are required and executions are an optional log. Every capture carries
 a canonical UUID `capture_id`, persisted by the caller across retries.
 Authentication fixes the workspace. The server rejects a workspace mismatch or
 reuse of a capture ID with changed input. Two separately submitted captures may

@@ -5,7 +5,7 @@ import copy
 import pytest
 import requests
 
-from core import pipeline, soma_hub, workspace
+from core import capture_clients, filing, pipeline, soma_hub, workspace
 from core.workflow import capture_scope
 from helpers import make_gemini_response
 
@@ -58,6 +58,23 @@ def test_default_capture_preserves_all_text_and_requests_dispatch(direct, media_
     assert execution["source"] == "test-client"
     assert execution["created_item"] == f"tasks/{task['id']}"
     assert execution["code_execution"] == "Success"
+
+
+def test_workspace_without_an_execution_log_captures_and_files(direct, media_hub):
+    selected, payload = direct
+    del selected.config["workflow"]["executions"]
+    store = {}
+    client = capture_clients.issue(store, "Device", selected.id)
+    filing.bind_client(store, client["client_id"], payload)
+    pipeline.run(payload, store)
+    (task,) = media_hub.rows["tasks"].values()
+    assert not media_hub.rows.get("synapse_executions")
+    request = {
+        "capture_id": payload["capture_id"],
+        "actor": "operator",
+        "items": [{"table": "tasks", "id": task["id"]}],
+    }
+    assert filing.finalize(store, request)["state"] == "filed"
 
 
 @pytest.mark.parametrize("column", ["Name", "Notes", "Dispatch", "Lane"])

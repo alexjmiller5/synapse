@@ -130,11 +130,11 @@ def finalize(store, request):
             raise FilingRejected("Filing receipt is immutable")
         return deepcopy(previous)
     bindings = journal["checkpoints"]["bindings"]
-    task_binding, log_binding = bindings["tasks"], bindings["executions"]
+    task_binding, log_binding = bindings["tasks"], bindings.get("executions")
     task_id = _row_id(wid, capture_id, "item/0/task/0")
     log_id = _row_id(wid, capture_id, "item/0/execution")
     task = soma_hub.read_row(task_binding["table"], task_id, [task_binding["columns"]["Notes"]])
-    log = soma_hub.read_row(
+    log = log_binding and soma_hub.read_row(
         log_binding["table"],
         log_id,
         [
@@ -145,12 +145,16 @@ def finalize(store, request):
     if (
         not task
         or task.get("deleted_at")
-        or not log
-        or log.get("deleted_at")
         or payload["raw_text"] not in (task.get(task_binding["columns"]["Notes"]) or "")
-        or log.get(log_binding["columns"]["Raw Input"]) != payload["raw_text"]
-        or log.get(log_binding["columns"]["Code Execution"]) != "Success"
-        or log.get(log_binding["columns"]["Created Item"]) != f"{task_binding['table']}/{task_id}"
+        or log_binding
+        and (
+            not log
+            or log.get("deleted_at")
+            or log.get(log_binding["columns"]["Raw Input"]) != payload["raw_text"]
+            or log.get(log_binding["columns"]["Code Execution"]) != "Success"
+            or log.get(log_binding["columns"]["Created Item"])
+            != f"{task_binding['table']}/{task_id}"
+        )
     ):
         raise FilingRejected("Durable source verification failed")
     for item in items:

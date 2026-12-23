@@ -358,10 +358,12 @@ def log_execution(
     project_append=False,
     source=None,
 ):
-    binding = binding_for("executions")
     active = current_capture()
-    if binding is None or active is None:
-        raise ValueError("Workflow executions require configuration and a durable capture context")
+    if active is None:
+        raise ValueError("Workflow executions require a durable capture context")
+    binding = binding_for("executions")
+    if binding is None:  # the workspace keeps no execution log
+        return None
     values = {
         "Raw Input": raw_text,
         "Category": category,

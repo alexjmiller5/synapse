@@ -411,11 +411,11 @@ def _run(payload: dict):
 
 
 def run(payload: dict, store):
-    """Process one accepted capture: tasks and the execution log are Soma rows
-    (workflow.tasks / workflow.executions), journaled under its capture_id in
+    """Process one accepted capture: tasks and the optional execution log are Soma
+    rows (workflow.tasks / workflow.executions), journaled under its capture_id in
     `store`, so a Modal retry resumes without a second write."""
-    if binding_for("tasks") is None or binding_for("executions") is None:
-        raise ValueError("A workspace needs workflow.tasks and workflow.executions bindings")
+    if binding_for("tasks") is None:
+        raise ValueError("A workspace needs a workflow.tasks binding")
     if "capture_id" not in payload:
         raise ValueError("A capture needs its persisted capture_id")
     with capture_scope(store, payload) as active:

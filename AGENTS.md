@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Synapse captures natural-language text as a verbatim Soma task, requests agent
-dispatch and writes an execution log. Workspaces can select recognition instead.
+Synapse captures natural-language text as a verbatim Soma task and requests agent
+dispatch. A workspace that binds `workflow.executions` also gets an execution log. Workspaces can select recognition instead.
 Python service deployed on Modal: HTTP webhook + spawned background worker. No cron in this app.
 
 ## Native Notes capture client
@@ -129,7 +129,7 @@ dropped. `agent` anywhere else, or with other context words, is ordinary text. A
 3. Extract structured fields: the prompt and JSON schema are built from the
    category's `prompts.yaml` stanza over its table's Soma catalog (below)
 4. `apply_business_logic` + category handler → Soma rows; every outcome is
-   an execution row; a failed preparation files a High-priority task
+   an execution row when `workflow.executions` is bound; a failed preparation files a High-priority task
 
 ## The catalog enforces, Synapse interprets
 
@@ -323,8 +323,8 @@ its entries expire after 7 idle days) and edited with `just workspace ...`.
   data, and successful result before marking the capture complete. Changed
   input under the same workspace/capture ID is rejected. Failures propagate to
   Modal retries without creating a second error task over an ambiguous write.
-  A workspace without `workflow.tasks` and `workflow.executions` bindings is
-  refused before any side effect. Mappings use `table`, `columns`, and
+  A workspace without a `workflow.tasks` binding is refused before any side
+  effect; without `workflow.executions` no execution row is written. Mappings use `table`, `columns`, and
   optional missing-value `defaults`, all runtime state. Execution text/JSON is
   preserved untruncated.
 - All "today"/date creation goes through `core/timeutils.py`
