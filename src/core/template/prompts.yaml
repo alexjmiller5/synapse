@@ -186,7 +186,7 @@ categories:
     table: movies
     description: "A movie title, genre, or film description to watch or rate. A bare 'need to watch X' with NO date is a movie (Status: Priority). But if there is a date/deadline, a 'task' context, or a request to edit the movies db (e.g. 'add X to my movies db'), it is a task, not a movie."
     saved_column: null
-    capture_columns: { Status: status, Tags: tags, Date Watched: date_watched, Notes: note }
+    capture_columns: { Status: status, Tags: tags, Date Watched: watched_on, Notes: note }
     properties:
       Capture Intent:
         allowlist: ["save", "record_consumption", "none"]
@@ -216,7 +216,7 @@ categories:
     table: tv_shows
     description: "A TV series title to start or track status of."
     saved_column: null
-    capture_columns: { Status: status, Tags: tags, Date Watched: date_watched, Notes: note }
+    capture_columns: { Status: status, Tags: tags, Date Watched: watched_on, Notes: note }
     properties:
       Capture Intent:
         allowlist: ["save", "record_consumption", "none"]
@@ -243,9 +243,9 @@ categories:
   podcasts:
     # Manually curated episodes (podcasts are not a Media Center source).
     table: podcast_episodes
-    columns: { "Episode Title": title, "Podcast Name": podcast, Producer: producer, Genres: genres, Status: status, URL: url, "Date Listened To": date_listened }
+    columns: { "Episode Title": title, "Podcast Name": podcast, Producer: producer, Genres: genres, Status: status, URL: url, "Date Listened To": listened_on }
     saved_column: null
-    capture_columns: { Status: status, Date Listened To: date_listened, Notes: note }
+    capture_columns: { Status: status, Date Listened To: listened_on, Notes: note }
     description: "A podcast episode or series (MUST contains a Spotify or 'thisamericanlife.org' link). If the user just describes a podcast without a link, classify as a TASK (Chore). Or if they say add these podcasts to my db for example, that is also a task."
     properties:
       Capture Intent:
@@ -273,7 +273,7 @@ categories:
     table: youtube_videos
     description: "A YouTube video. MUST contain a valid 'youtube.com' or 'youtu.be' or m.youtube.com link. If the user just describes a video without a link, classify as a TASK (Chore)."
     saved_column: null
-    capture_columns: { Status: status, Tags: tags, Date Watched: date_watched, Notes: note }
+    capture_columns: { Status: status, Tags: tags, Date Watched: watched_on, Notes: note }
     properties:
       Capture Intent:
         allowlist: ["save", "record_consumption", "none"]
@@ -356,7 +356,7 @@ categories:
     table: articles
     saved_column: null
     columns: { Title: title }
-    capture_columns: { Status: status, Date Read: date_read, Tags: tags, Notes: note }
+    capture_columns: { Status: status, Date Read: read_on, Tags: tags, Notes: note }
     description: "An article the user explicitly wants to save for reading or reports reading. Must include its URL. General website bookmarks remain bookmarks."
     properties:
       Title:
