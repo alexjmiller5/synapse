@@ -12,7 +12,7 @@
   },
   {
    "tbl": "articles",
-   "col": "read_on",
+   "col": "date_read",
    "type": "date",
    "required": null,
    "default_value": null,
@@ -237,7 +237,7 @@
   },
   {
    "tbl": "movies",
-   "col": "watched_on",
+   "col": "date_watched",
    "type": "date",
    "required": null,
    "default_value": null,
@@ -363,7 +363,7 @@
   },
   {
    "tbl": "podcast_episodes",
-   "col": "listened_on",
+   "col": "date_listened",
    "type": "date",
    "required": null,
    "default_value": null,
@@ -448,7 +448,7 @@
    "type": "select",
    "required": 1,
    "default_value": "Not Started",
-   "options": "[{\"v\": \"Priority\", \"d\": \"Want to listen to this next.\"}, {\"v\": \"Not Started\", \"d\": \"Saved, not begun. No commitment implied. Default.\"}, {\"v\": \"In Progress\", \"d\": \"Partway through right now.\"}, {\"v\": \"Finished\", \"d\": \"Listened to the end. This is the listened state; set listened_on.\"}, {\"v\": \"Watched Parts\", \"d\": \"Heard pieces of it without going front to back.\"}, {\"v\": \"Gave Up\", \"d\": \"Started, then abandoned on purpose.\"}]",
+   "options": "[{\"v\": \"Priority\", \"d\": \"Want to listen to this next.\"}, {\"v\": \"Not Started\", \"d\": \"Saved, not begun. No commitment implied. Default.\"}, {\"v\": \"In Progress\", \"d\": \"Partway through right now.\"}, {\"v\": \"Finished\", \"d\": \"Listened to the end. This is the listened state; set date_listened.\"}, {\"v\": \"Watched Parts\", \"d\": \"Heard pieces of it without going front to back.\"}, {\"v\": \"Gave Up\", \"d\": \"Started, then abandoned on purpose.\"}]",
    "deleted_at": null
   },
   {
@@ -1029,7 +1029,7 @@
   },
   {
    "tbl": "tv_shows",
-   "col": "watched_on",
+   "col": "date_watched",
    "type": "date",
    "required": null,
    "default_value": null,
@@ -1191,7 +1191,7 @@
   },
   {
    "tbl": "youtube_videos",
-   "col": "watched_on",
+   "col": "date_watched",
    "type": "date",
    "required": null,
    "default_value": null,
@@ -1381,7 +1381,7 @@
    "tbl": "movies",
    "kind": "invariant",
    "enforce": 0,
-   "text": "A row with watched_on has a terminal status.",
+   "text": "A row with date_watched has a terminal status.",
    "deleted_at": null
   },
   {
@@ -1395,7 +1395,7 @@
    "tbl": "movies",
    "kind": "doctrine",
    "enforce": null,
-   "text": "There is no Watched status. A watched movie is Finished; watched_on is the date.",
+   "text": "There is no Watched status. A watched movie is Finished; date_watched is the date.",
    "deleted_at": null
   },
   {

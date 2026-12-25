@@ -67,7 +67,7 @@ def test_pipeline_resave_keeps_finished_and_unrequested_fields(mock_gemini, mock
 
 BINDING = {
     "table": "items",
-    "editable_columns": ["saved", "status", "note", "tags", "watched_on"],
+    "editable_columns": ["saved", "status", "note", "tags", "date_watched"],
 }
 
 
@@ -140,7 +140,7 @@ def test_lost_reply_is_uncertain_and_retry_does_not_reset_status(route):
 
 def test_consumption_does_not_implicitly_save_and_status_date_are_one_patch():
     hub = SyntheticHub({"items": {"abc123": existing("Not Started")}})
-    requested = {"status": "Finished", "watched_on": "2026-01-02"}
+    requested = {"status": "Finished", "date_watched": "2026-01-02"}
     assert save(hub, requested).state == "saved"
     assert hub.rows["items"]["abc123"]["saved"] == 0
     assert hub.writes[0][1]["values"] == requested

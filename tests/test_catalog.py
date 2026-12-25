@@ -65,7 +65,7 @@ def test_slice_keeps_types_options_static_defaults_and_rule_texts(hub, ws):
 def test_only_enforced_invariants_become_rules(hub, ws):
     rules = catalog.table("movies")["rules"]
     assert any("soft-deleted" in rule for rule in rules)
-    assert not any("watched_on has a terminal status" in rule for rule in rules)
+    assert not any("date_watched has a terminal status" in rule for rule in rules)
     assert not any("There is no Watched status" in rule for rule in rules)
 
 

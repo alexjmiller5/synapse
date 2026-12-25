@@ -80,7 +80,7 @@ class TestPromptGuards:
             assert set(stanza["capture_columns"].values()) <= {
                 "status",
                 "tags",
-                "watched_on",
+                "date_watched",
                 "note",
             }
 
