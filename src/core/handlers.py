@@ -310,7 +310,7 @@ def handle_movies_tv_logic(
     file a cleanup task and write nothing rather than pin a row to the wrong
     film. Everything else about the title (genres, cast, poster) is derived on
     the hub - we push only the columns we actually know, and the hub's upsert
-    touches only those, so a status capture never clobbers tags or date_watched.
+    touches only those, so a status capture never clobbers tags or watched_on.
     """
     review = review or create_cleanup_task
     kind = "movie" if category == "movies" else "tv"
