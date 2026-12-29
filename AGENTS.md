@@ -4,35 +4,7 @@ Synapse captures natural-language text as a verbatim Soma task and requests agen
 dispatch. A workspace that binds `workflow.executions` also gets an execution log. Workspaces can select recognition instead.
 Python service deployed on Modal: HTTP webhook + spawned background worker. No cron in this app.
 
-## Native Notes capture client
-
-`src/notes_intake/` is the standard-library-only macOS client, packaged as
-`notes-intake` by this repo's flake and `darwinModules.notes-intake`. It runs
-every five minutes on one selected Mac. User choices (exact inbox/excluded
-IDs and enabled state) live in its private state directory through the installed
-CLI. Enrollment stores its separately issued capture credential in the login
-Keychain, never operator/provider credentials. Native sign-in/reenrollment and
-receipt meanings are documented in `docs/notes-intake.md`.
-
-The native bridge skips excluded IDs, locked/shared notes and attachments before
-reading bodies. A standalone case-insensitive `#keep` in a title or its own body
-line exempts a note. A quiet fifteen minutes and stable metadata/membership are
-required and refreshed per note immediately before delivery. Full plaintext
-and HTML are journaled in SQLite before upload;
-retries use the same capture UUID and payload. Current eligible revisions only
-are retried. Edits include prior capture identity and a plaintext diff so agents
-reconcile existing work. Originals are retained by default. Optional cleanup
-requires an explicit service-verified filing receipt, a matching payload digest,
-and a fresh eligible source with the same title/plaintext/HTML fingerprint.
-`cleanup-preview` never deletes; `cleanup-configure --enable` admits the scheduled
-cleanup stage. Reconfiguring intake pauses cleanup. A deleting intent is committed
-before native mutation; lost/unknown outcomes stay uncertain without automatic
-replay. `cleanup-reconcile` records an explicitly checked outcome through the
-installed interface. Snapshots and receipts are retained after source deletion.
-Native deletion targets the global note by stable ID after comparing a fresh full
-snapshot, then verifies inbox absence in a separate ID-only native process; it is
-not an atomic conditional-delete API. Synthetic adapter tests do not replace
-admitted native verification and a concrete current-candidate review.
+## Filing receipts
 
 `core/filing.py` owns device/capture binding and immutable filing receipts in the
 existing service store. Normal capture tokens can read only their own capture
@@ -48,14 +20,6 @@ Known filing verification denials return terminal HTTP errors from the serialize
 worker instead of consuming its automatic retry budget. Transient or unknown
 failures still raise; a client timeout requires receipt reconciliation before
 another attempt. Finalization writes stay inside the single serialized worker.
-
-The installed `finalize` and `operator-enroll` commands use separate app-scoped
-operator credentials (`NOTES_FILING_TOKEN` / `NOTES_FILING_TOKEN_COMMAND`, or the
-supported native Keychain account). Background intake/cleanup uses only its own
-capture credential; never a provider, operator or machine credential.
-
-Test the client with `just test` (including synthetic native-reader objects and
-a local HTTP server); runtime state and real captures never belong in fixtures.
 
 ## Architecture rule (the one that matters)
 
