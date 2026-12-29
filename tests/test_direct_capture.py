@@ -60,7 +60,7 @@ def test_default_capture_preserves_all_text_and_requests_dispatch(direct, media_
     assert execution["code_execution"] == "Success"
 
 
-def test_workspace_without_an_execution_log_captures_and_files(direct, media_hub):
+def test_workspace_without_an_execution_log_captures(direct, media_hub):
     selected, payload = direct
     del selected.config["workflow"]["executions"]
     store = {}
@@ -69,12 +69,7 @@ def test_workspace_without_an_execution_log_captures_and_files(direct, media_hub
     pipeline.run(payload, store)
     (task,) = media_hub.rows["tasks"].values()
     assert not media_hub.rows.get("synapse_executions")
-    request = {
-        "capture_id": payload["capture_id"],
-        "actor": "operator",
-        "items": [{"table": "tasks", "id": task["id"]}],
-    }
-    assert filing.finalize(store, request)["state"] == "filed"
+    assert filing.receipt(store, client, payload["capture_id"])["state"] == "captured"
 
 
 @pytest.mark.parametrize("column", ["Name", "Notes", "Dispatch", "Lane"])

@@ -4,22 +4,11 @@ Synapse captures natural-language text as a verbatim Soma task and requests agen
 dispatch. A workspace that binds `workflow.executions` also gets an execution log. Workspaces can select recognition instead.
 Python service deployed on Modal: HTTP webhook + spawned background worker. No cron in this app.
 
-## Filing receipts
+## Capture receipts
 
-`core/filing.py` owns device/capture binding and immutable filing receipts in the
-existing service store. Normal capture tokens can read only their own capture
-receipts through `capture` with action `receipt`; they cannot finalize. A separate
-app-issued `filing-operator` token may attest verified source filing through action
-`finalize`, but cannot create captures. All finalization writes use the serialized
-worker. Service checks the original live task/execution text and target IDs before
-recording the operator's semantic-completion attestation. Old captures without
-device binding require explicit verified source-client identity. Missing narrow
-read grants, tombstones, changed source or archived-only inline text fail closed.
-HTTP acceptance, agent startup and task status never imply filing completion.
-Known filing verification denials return terminal HTTP errors from the serialized
-worker instead of consuming its automatic retry budget. Transient or unknown
-failures still raise; a client timeout requires receipt reconciliation before
-another attempt. Finalization writes stay inside the single serialized worker.
+`core/filing.py` binds each capture to the device that sent it. A device token can
+read only its own capture receipts, through `capture` with action `receipt`. HTTP
+acceptance, agent startup and task status never imply a completed capture.
 
 ## Architecture rule (the one that matters)
 
@@ -44,8 +33,7 @@ tests or on any future platform.
   - `capture` (label `synapse-capture`): the CLIENT path (Receptor) -
     `Authorization: Bearer <token>`, a per-device token Synapse itself issues
     (`core/capture_clients.py`, hashes only, in the `synapse-state`
-    Volume through `store.VolumeStore`). Device receipt reads and separately
-    authorized filing finalization share this authenticated endpoint. A client
+    Volume through `store.VolumeStore`). Device receipt reads share this authenticated endpoint. A client
     app never holds workspace credentials.
   - `media_capture_endpoint` (label `synapse-media-capture`): the delegated
     service path, restricted to media categories and fields by its dedicated token.

@@ -60,10 +60,6 @@ def process(payload: dict):
 
     store = _state()
     with workspace.use(workspace.load(store, payload.get("workspace") or workspace.DEFAULT_ID)):
-        from core import filing
-
-        if "filing_operation" in payload:
-            return filing.finalize_operation(store, payload["filing_operation"])
         media = payload.get("media_operation")
         if media:
             from core import media_capture
@@ -74,6 +70,8 @@ def process(payload: dict):
                 return media_capture.process_capture(store, media["caller"], media["request_id"])
             raise ValueError("unsupported media operation")
         if "capture_client_id" in payload:
+            from core import filing
+
             filing.bind_client(store, payload["capture_client_id"], payload)
         return run(payload, store=store)
 
@@ -121,17 +119,6 @@ def capture(payload: dict, authorization: Annotated[str | None, Header()] = None
         return JSONResponse(
             {"error": "unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer"}
         )
-    if isinstance(payload, dict) and payload.get("action") == "finalize":
-        if client.get("purpose") != "filing-operator":
-            return JSONResponse({"error": "forbidden"}, status_code=403)
-        if set(payload) != {"action", "request"}:
-            return JSONResponse({"error": "invalid filing request"}, status_code=422)
-        result = process.remote(
-            {"workspace": client["workspace"], "filing_operation": payload["request"]}
-        )
-        if result.get("state") == "rejected":
-            return JSONResponse(result, status_code=result["status_code"])
-        return result
     if client.get("purpose"):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
     if isinstance(payload, dict) and payload.get("action") == "receipt":
