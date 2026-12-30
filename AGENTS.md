@@ -108,7 +108,7 @@ field the catalog leaves optional. Capture fields are never forced and get no
 default, so a neutral mention never resets a stored status. The prompt lists
 un-narrowed options with their meanings, the catalog default of fields the
 row needs, and the table's enforced invariant texts. Never copy a type,
-option list or default into the yaml: change the catalog (`soma property
+option list or default into the yaml: change the catalog (`soma column
 set`).
 
 ## Workspaces (no personal config in the repo)
